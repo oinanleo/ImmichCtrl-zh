@@ -98,7 +98,12 @@ jobs:
           set -euo pipefail
           SDKMANAGER=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" --install "platforms;android-37" "build-tools;36.1.0" "platform-tools"
+          # runner 镜像通常已预装 compileSdk 37 平台：已存在就跳过，避免 sdkmanager 仓库清单报错
+          if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
+            "$SDKMANAGER" --install "platforms;android-37" || true
+          fi
+          [ -d "$ANDROID_HOME/platforms/android-37" ] || { echo "::error::platforms;android-37 缺失"; exit 1; }
+          echo "android-37: $([ -d "$ANDROID_HOME/platforms/android-37" ] && echo 已就绪)"
 
       - name: 编译
         if: steps.plan.outputs.skip == '0'
@@ -124,7 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "$KS_B64" | base64 -d > /tmp/zh.jks
-          BT="$ANDROID_HOME/build-tools/36.1.0"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           APK=$(find src/app/build/outputs/apk/release -name '*.apk' | head -1)
           echo "unsigned: $APK"
           "$BT/apksigner" sign --ks /tmp/zh.jks \
