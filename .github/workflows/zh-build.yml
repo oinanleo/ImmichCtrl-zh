@@ -92,18 +92,12 @@ jobs:
           sed -i "s/versionCode = [0-9]*/versionCode = 100${VN//./}${N}/" app/build.gradle.kts
           grep -n 'versionName\|versionCode' app/build.gradle.kts | head -3
 
-      - name: 装 Android SDK 组件
+      - name: 接受 SDK 许可
         if: steps.plan.outputs.skip == '0'
         run: |
-          set -euo pipefail
+          # 不手动装平台：compileSdk 37 由 AGP 在编译时自动下载（上游 CI 同款做法，runner 镜像已预接受许可）
           SDKMANAGER=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          # runner 镜像通常已预装 compileSdk 37 平台：已存在就跳过，避免 sdkmanager 仓库清单报错
-          if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
-            "$SDKMANAGER" --install "platforms;android-37" || true
-          fi
-          [ -d "$ANDROID_HOME/platforms/android-37" ] || { echo "::error::platforms;android-37 缺失"; exit 1; }
-          echo "android-37: $([ -d "$ANDROID_HOME/platforms/android-37" ] && echo 已就绪)"
 
       - name: 编译
         if: steps.plan.outputs.skip == '0'
